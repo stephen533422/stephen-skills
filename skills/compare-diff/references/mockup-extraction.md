@@ -50,7 +50,7 @@ NODE_PATH="C:/work/<專案>/node_modules" \
 > **改 `.ps1` 時務必存成 UTF-8 with BOM。** Windows PowerShell 5.1 對沒有 BOM 的檔案以 ANSI(CP950) 解碼，檔內中文會亂掉並吃掉字串結尾引號，直接 parse error（`The string is missing the terminator: "`）。存檔後用這行驗證：
 > `[System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$null,[ref]$errs)`
 
-> **⚠️ Chrome 149+ 踩雷（2026/07 實測）**：新版 headless 對「多個 target」直接報 `Multiple targets are not supported in headless mode` 並秒退。兩個地雷都會觸發它，`launch-chrome.ps1` 已避開，**改該腳本時別退回去**：
+> **⚠️ Chrome 149+ 限制**：headless 對「多個 target」直接報 `Multiple targets are not supported in headless mode` 並秒退。兩個地雷都會觸發它，`launch-chrome.ps1` 已避開，**改該腳本時別退回去**：
 > 1. **命令列末尾不要放 `about:blank` 位置參數** — CDP 腳本會自行建立 page target。
 > 2. **不要用命令列 `--user-agent="..."`** — 透過 `Start-Process -ArgumentList` 傳遞時，含空白的 UA 會被拆成多個位置參數，被 Chrome 當成多個 URL。**UA 一律在 CDP 端設**（`cdp_lib.cjs` 的 `connect()` 內 `Network.setUserAgentOverride`），版號取實際跑的 Chrome，只把 `HeadlessChrome` 換成 `Chrome`。
 
@@ -65,13 +65,13 @@ NODE_PATH="C:/work/<專案>/node_modules" \
 | `cdp_seq.cjs` | 用 `openNextPage()` 逐頁巡覽（免 id） | `node cdp_seq.cjs "<起始url>" <前進頁數>` |
 | `cdp_eval.cjs` | 單次 eval 偵錯／session 探測 | `node cdp_eval.cjs "<url>" ["<jsExpr>"]` |
 
-> **副檔名必須是 `.cjs`，不可改回 `.js`。** 專案 `package.json` 有 `"type": "module"`，`.js` 會被當 ES module，腳本的 `require()` 立刻 `ReferenceError: require is not defined in ES module scope`。（這幾支原本放在 `C:\tmp`，那裡沒有 package.json 所以 `.js` 可以跑；搬進 repo 後就不行了。）
+> **副檔名必須是 `.cjs`，不可改回 `.js`。** 專案 `package.json` 有 `"type": "module"`，`.js` 會被當 ES module，腳本的 `require()` 立刻 `ReferenceError: require is not defined in ES module scope`。
 
-> **連線行為集中在 `cdp_lib.cjs`，要改就改那裡。** 這三支原本各寫一份 ws 連線，已經漂移過（`cdp_eval` 漏了 UA 覆寫、`cdp_seq` 取頁名沒走 iframe 而常落回 `document.title`，檔名就是用它組的）。
+> **連線行為集中在 `cdp_lib.cjs`，要改就改那裡。** 不要在個別腳本另寫 ws 連線——各寫一份會漂移，例如漏掉 UA 覆寫，或取頁名沒走 iframe 而落回 `document.title`（檔名就是用頁名組的）。
 
 ### 輸出目錄：`CDP_OUT` 必填且每模組一個
 
-腳本**不再有共用的預設輸出目錄**——沒設 `CDP_OUT` 直接報錯退出。共用一個目錄時不同模組的同名頁（以及 `cdp_seq` 的 `seq_<i>_<頁名>`）會**靜默覆蓋**，報告佐證會對到別的模組。
+腳本**沒有預設輸出目錄**——沒設 `CDP_OUT` 直接報錯退出。共用一個目錄時不同模組的同名頁（以及 `cdp_seq` 的 `seq_<i>_<頁名>`）會**靜默覆蓋**，報告佐證會對到別的模組。
 
 ```bash
 CDP_OUT="C:/tmp/re/<模組>/" NODE_PATH="C:/work/<專案>/node_modules" \
@@ -119,6 +119,5 @@ CDP_OUT="C:/tmp/re/<模組>/" NODE_PATH="C:/work/<專案>/node_modules" \
 - 空白／極小 PNG，或 iframe 文字是登入頁字樣 = **session 失效** → 到 profile 重新登入（先用 §2 的探測確認）。
 - **不要全域砍 chrome**（會關掉使用者視窗）；只用 `stop-chrome.ps1`（依 `CHROME_PROFILE` 的目錄名比對 CommandLine）。
 - **`stop-chrome.ps1` 會噴 `Stop-Process : Cannot find a process with the process identifier ...` 紅字，這是預期的**：砍掉父程序時子程序一起消失，後續 PID 已不存在，而 `Stop-Process` 的非終止錯誤不會進 `catch`。只要最後印出「已結束 N 個 ... 程序」且 N > 0 就是成功，**不要去修它**。
-- 連不上會直接說「連不上 CDP <位址> — 先跑 launch-chrome.ps1」；Chrome 中途掛掉會在幾秒內以 `CDP ws 已關閉` 收場（每個 CDP 指令有 `CDP_SEND_TIMEOUT` 上限）。**不會再無聲卡住**——若真的卡住就是新問題，別直接重跑。
-- `C:\tmp\_authprofile` 是更早期 cookie 複本作法的遺留物，**本流程不會產生也不使用它**，可自行刪除。
+- 連不上會直接說「連不上 CDP <位址> — 先跑 launch-chrome.ps1」；Chrome 中途掛掉會在幾秒內以 `CDP ws 已關閉` 收場（每個 CDP 指令有 `CDP_SEND_TIMEOUT` 上限）。正常情況不會無聲卡住——真的卡住就是新問題，先查原因，別直接重跑。
 - 真的卡住才退而求其次：請使用者在自己瀏覽器截圖貼上。

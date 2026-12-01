@@ -11,6 +11,8 @@ allowed-tools:
   - Bash(NODE_PATH=*)
   - Bash(CDP_OUT=*)
   - PowerShell(powershell -File *)
+  - PowerShell(Get-Item *)
+  - PowerShell(Select-String *)
 ---
 
 # 差異比對流程
@@ -64,7 +66,7 @@ allowed-tools:
   ```
 
   行數靠不住：`Get-Content | Measure-Object -Line` 不計空行，會少報三成以上（實測一份 SPEC 回報 635 行、實際 893 行，差點漏掉後六章）。
-- 路徑一律用大寫磁碟機代號（`C:\...`）。本專案有過小寫 `c:\` 讓 vitest 靜默失效的前例。
+- 路徑一律用大寫磁碟機代號（`C:\...`）：小寫 `c:\` 會讓 vitest 靜默失效。
 - 標記：**⚠️** = 呈現／用字差異（列表即可）、**🔴** = 明確衝突需裁決（要進待裁決總表）。每條發現都要指到**具體出處**（§章節／欄位名／API path／畫面名）。
 - **報告只列待處理條目**：本次當場釐清的、差異存在但確認可接受的、各方相符的，一律不寫進報告。收到報告的人每一條都要有事可做——混進不必動的條目，他得逐條判斷哪些能跳過。
 - **盲區＝本次沒查到的地方**：沒跑的階段、擷不到的畫面、找不到的檔案都是盲區。每個盲區寫明缺什麼、為什麼缺——讀者無法從「報告沒提」分辨那是盲區還是查過相符，而這兩者的意思正好相反；所以查過的範圍要在〈比對來源〉的「比對範圍」交代（見〈四〉）。
@@ -115,7 +117,7 @@ allowed-tools:
 取材要連**共用層**一起看——只讀 `Index.tsx` 會把「已在共用層實作」誤判成「程式碼沒做」：
 
 - `src/container/<模組>/<代碼>/`（`Index.tsx`／`DetailPage.tsx`／`*Modal.tsx`）
-- `src/hooks/`：DM 家族查詢頁的查詢／排序／分頁／權限閘門已抽到 `useMaintenanceQuery`，API 呼叫在 `useApi`——排序回第 1 頁這類行為在 hook 裡，頁面檔看不到。
+- `src/hooks/`：具核可流程的清單頁，其查詢／排序／分頁／權限閘門已抽到 `useApprovalList`（畫面殼在 `src/component/ApprovalList/`），API 呼叫在 `useApi`——排序回第 1 頁這類行為在 hook 裡，頁面檔看不到。
 - `src/component/`：欄位必填與驗證訊息由 `InputController` 等控制器產生（SPEC 的「必填」常常就是 `required` 一個 prop）。
 - `src/constant/index.tsx`：狀態／代碼類別的實際值（正反向、代碼字面）以這裡為準。
 - `src/utils/`：日期與格式化（如 `mgDateUtils`）決定畫面呈現格式。
