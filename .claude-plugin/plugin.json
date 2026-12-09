@@ -1,6 +1,6 @@
 {
     "name": "stephen-skills",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "Claude Code plugin with SPEC workflow skills: spec-vs-implementation diffing, spec-to-code delivery waves, and intent-based commit splitting.",
     "author": {
         "name": "stephenho"
