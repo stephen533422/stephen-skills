@@ -6,7 +6,7 @@
 
 ## 內含 skill
 
-`compare-diff`、`spec-to-code`、`commit`。各自的用途與觸發時機寫在 `skills/<name>/SKILL.md` 的 frontmatter。
+`compare-diff`、`spec-to-code`、`commit`、`generate-code`。各自的用途與觸發時機寫在 `skills/<name>/SKILL.md` 的 frontmatter。
 
 `commit` 是完整的提交流程：盤點工作區 → 依意圖分組 → 確認 → 逐個提交，單筆與多筆走同一條路。訊息格式為 `[TICKET] type: subject` ＋ why ＋ 變更檔案三段式。
 
