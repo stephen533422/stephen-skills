@@ -20,6 +20,21 @@ allowed-tools:
 
 ---
 
+## 安全守則（四段全程適用）
+
+以下改編自 Claude Code 2.0 的 Git Safety Protocol。要違反任何一條，都先停下來問使用者。
+
+- **不改 git config**：`user.name`、`user.email`、`core.hooksPath` 一律不碰。
+- **不跑破壞性、不可逆的指令**：`push --force`、`reset --hard`、`checkout -- <檔>`、`restore`、`clean -f`、`branch -D`、`rebase` 都要使用者明確要求才做。段四的 `git reset`（不帶參數）只清 staging、不動工作區，不在此限。
+- **不對 `main`／`master` force push**：使用者要求時，先講清楚後果，再確認一次。
+- **不跳過 hook 與簽章**：`--no-verify`／`--no-gpg-sign` 要使用者明確要求才用。hook 擋下來就去修根因。
+- **不用互動式指令**：`rebase -i`、`add -i`、`add -p` 在這個環境跑不了。拆 hunk 的做法見段四。
+- **避免 `--amend`**：只有兩種情況才用——使用者明確要求，或 pre-commit hook 事後改了檔（見段四〈hook 改了檔案〉）。amend 前一律確認兩件事：作者是自己（`git log -1 --format='%an %ae'`），而且尚未 push。**絕不 amend 別人的 commit。**
+- **不提交疑似機密的檔案**：`.env*`、`credentials.json`、`*.pem`、`*.key`、`*.pfx`，以及含密碼或 token 的設定檔。使用者指定要提交時，先警告再確認。
+- **沒有變更就不建空 commit**：盤點完發現什麼都沒改，直接回報，不要硬生出一筆。
+
+---
+
 ## 段一 · 盤點
 
 - `git status --porcelain` 拿全貌；`git diff` 看未 staged，`git diff --staged` 看已 staged。
@@ -27,6 +42,7 @@ allowed-tools:
 - 使用者原本就 staged 的內容一併納入計畫，段四才敢清空 staging。
 - 逐個 hunk 讀出「它在做什麼」**與「為什麼要改」**。why 讀不出來就去問或去翻單號——它是段二分組的依據，也是內文要寫的東西。fix 類一併讀出「原本的錯誤現象」與「錯誤根因」，內文的 `問題／原因` 就從這裡來。
 - 行數大的機械式改動（formatter、批次 rename、import 重排）當場標記，它們幾乎一定要自成一組。
+- 疑似機密的檔案（見〈安全守則〉）當場標記，預設列入〈本次不提交〉，段三時明講給使用者聽。
 - `git log --format="%s%n%n%b" -20` 掃一眼，標題、內文、trailer 一起看。專案 log 明顯另有慣例（別的 type 用字、別的單號格式、英文標題、內文寫法）時，把兩種格式並陳問使用者要照哪邊，得到答覆再進段二。
 
 **完成條件**：每一個變更檔案（含 untracked）都讀過；每一個 hunk 都寫得出「做什麼」與「為什麼」各一句。
@@ -157,7 +173,15 @@ EOF
 
 只有 PowerShell 可用時改單引號 here-string（`git commit -m @'` … 結尾 `'@` 須頂格），提交後用 `git log -1` 確認中文正常。
 
-hook 與簽章一律照跑；`--no-verify`／`--no-gpg-sign` 要使用者明確要求才用，hook 擋下來就去修根因。
+5. `git status` 確認這一筆真的提交成功，再進下一組。
+
+### hook 改了檔案
+
+hook 與簽章一律照跑。commit 沒過時依情況處理：
+
+- **hook 擋下來**（lint、test 失敗）：修根因，重新 `git add` 再提交。不加 `--no-verify` 繞過。
+- **hook 自動改檔導致 commit 失敗**（例如 formatter）：把改過的檔案重新 add 後**重試一次**；還是失敗就停下來回報。
+- **commit 成功，但 hook 事後又改了檔**：先確認兩件事——(1) `git log -1 --format='%an %ae'` 是自己；(2) `git status` 顯示 ahead，代表尚未 push。兩者都成立才 `git add <檔>` 加 `git commit --amend --no-edit`；只要一項不成立，就另開新 commit。
 
 ### 拆 hunk
 
